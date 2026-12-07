@@ -1,5 +1,5 @@
 # Use the official Bun image
-FROM oven/bun:1.4.4 as builder
+FROM oven/bun:1.4.4 AS builder
 
 # Set working directory
 WORKDIR /app
