@@ -1,17 +1,20 @@
 import type { VariantProps } from 'class-variance-authority'
-import { Pencil, Trash } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronDownIcon, Pencil, Trash } from 'lucide-react'
+import { Fragment, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { zfd } from 'zod-form-data'
 
+import { useCurrency } from '../hooks/useCurrency'
 import {
   honoClient,
   throwIfNotOk,
   useAccounts,
   useBalances,
   useEthValuesByAccount,
+  useFiat,
 } from '../hooks/useHono'
+import { formatCurrency, toFixed } from '../lib/utils'
 import { Button } from './ui/button'
 import { buttonVariants } from './ui/button-variants'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
@@ -37,8 +40,54 @@ import {
 
 export function AccountCard() {
   const accounts = useAccounts()
-  const { refetch: refetchBalances } = useBalances()
+  const balances = useBalances()
+  const { refetch: refetchBalances } = balances
   const { refetch: refetchBalancesByAccount } = useEthValuesByAccount()
+  const { currency } = useCurrency()
+  const { data: fiat } = useFiat()
+  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set())
+
+  // Invert the per-token account breakdown into per-account holdings
+  const holdingsByAccount = useMemo(() => {
+    const map = new Map<
+      number,
+      {
+        token: NonNullable<typeof balances.data>['tokens'][number]
+        balance: number
+        ethValue: number
+      }[]
+    >()
+
+    for (const token of balances.data?.tokens ?? []) {
+      for (const item of token.accountBreakdown) {
+        const holdings = map.get(item.account.id) ?? []
+        holdings.push({
+          token,
+          balance: item.balance,
+          ethValue: item.ethValue,
+        })
+        map.set(item.account.id, holdings)
+      }
+    }
+
+    for (const holdings of map.values()) {
+      holdings.sort((a, b) => b.ethValue - a.ethValue)
+    }
+
+    return map
+  }, [balances.data])
+
+  const toggleRow = (accountId: number) => {
+    setExpandedRows((prev) => {
+      const newSet = new Set(prev)
+      if (newSet.has(accountId)) {
+        newSet.delete(accountId)
+      } else {
+        newSet.add(accountId)
+      }
+      return newSet
+    })
+  }
 
   return (
     <Card>
@@ -52,6 +101,7 @@ export function AccountCard() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-12"></TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Description</TableHead>
               <TableHead>Tags</TableHead>
@@ -60,66 +110,139 @@ export function AccountCard() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {accounts.data?.map((account) => (
-              <TableRow key={account.id}>
-                <TableCell>{account.name}</TableCell>
-                <TableCell>{account.description}</TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1">
-                    {account.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-xs"
+            {accounts.data?.map((account) => {
+              const isExpanded = expandedRows.has(account.id)
+              const holdings = holdingsByAccount.get(account.id) ?? []
+
+              return (
+                <Fragment key={account.id}>
+                  <TableRow>
+                    <TableCell>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="-ml-2"
+                        aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${account.name} holdings`}
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleRow(account.id)}
                       >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </TableCell>
-                <TableCell>{account.address}</TableCell>
+                        <ChevronDownIcon
+                          aria-hidden="true"
+                          className={`h-4 w-4 transition-transform ${
+                            isExpanded ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </Button>
+                    </TableCell>
+                    <TableCell>{account.name}</TableCell>
+                    <TableCell>{account.description}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {account.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-xs"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell>{account.address}</TableCell>
 
-                <TableCell className="flex justify-end gap-2">
-                  <AccountDialog
-                    accountId={account.id}
-                    prompt="Edit"
-                    size="icon"
-                    variant="outline"
-                  />
+                    <TableCell className="flex justify-end gap-2">
+                      <AccountDialog
+                        accountId={account.id}
+                        prompt="Edit"
+                        size="icon"
+                        variant="outline"
+                      />
 
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label={`Delete ${account.name}`}
-                    onClick={async () => {
-                      if (
-                        !window.confirm(
-                          `Delete ${account.name}? Its saved balances will also be removed.`
-                        )
-                      ) {
-                        return
-                      }
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Delete ${account.name}`}
+                        onClick={async () => {
+                          if (
+                            !window.confirm(
+                              `Delete ${account.name}? Its saved balances will also be removed.`
+                            )
+                          ) {
+                            return
+                          }
 
-                      const promise = honoClient.accounts[':id']
-                        .$delete({ param: { id: account.id.toString() } })
-                        .then(throwIfNotOk)
+                          const promise = honoClient.accounts[':id']
+                            .$delete({ param: { id: account.id.toString() } })
+                            .then(throwIfNotOk)
 
-                      toast.promise(promise, {
-                        loading: 'Deleting account...',
-                        success: () => {
-                          accounts.refetch()
-                          refetchBalances()
-                          refetchBalancesByAccount()
-                          return 'Account deleted'
-                        },
-                        error: 'Failed to delete account',
-                      })
-                    }}
-                  >
-                    <Trash />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+                          toast.promise(promise, {
+                            loading: 'Deleting account...',
+                            success: () => {
+                              accounts.refetch()
+                              refetchBalances()
+                              refetchBalancesByAccount()
+                              return 'Account deleted'
+                            },
+                            error: 'Failed to delete account',
+                          })
+                        }}
+                      >
+                        <Trash />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                  {isExpanded && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="p-0">
+                        {holdings.length === 0 ? (
+                          <div className="text-muted-foreground bg-muted/20 p-2 text-sm">
+                            {balances.isLoading
+                              ? 'Loading holdings...'
+                              : 'No assets found for this account.'}
+                          </div>
+                        ) : (
+                          <div className="divide-border divide-y">
+                            {holdings.map((holding, idx) => (
+                              <div
+                                key={holding.token.id}
+                                className={`flex items-center justify-between p-2 text-sm ${
+                                  idx % 2 === 0 ? 'bg-muted/20' : 'bg-muted'
+                                }`}
+                              >
+                                <span
+                                  className="font-medium"
+                                  title={holding.token.symbol}
+                                >
+                                  {holding.token.name}{' '}
+                                  <span className="text-muted-foreground font-normal">
+                                    on {holding.token.chain.name}
+                                  </span>
+                                </span>
+                                <div className="flex items-center gap-4">
+                                  <span className="text-muted-foreground tabular-nums">
+                                    {toFixed(holding.balance, 3)}{' '}
+                                    {holding.token.symbol}
+                                  </span>
+                                  <span className="min-w-28 text-right font-medium tabular-nums">
+                                    {fiat &&
+                                      currency &&
+                                      formatCurrency(
+                                        holding.ethValue /
+                                          fiat.getRate(currency),
+                                        currency
+                                      )}
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              )
+            })}
           </TableBody>
         </Table>
       </CardContent>
