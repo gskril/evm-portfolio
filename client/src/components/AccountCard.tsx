@@ -30,6 +30,13 @@ import {
 import { Input } from './ui/input'
 import { Label } from './ui/label'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select'
+import {
   Table,
   TableBody,
   TableCell,
@@ -46,6 +53,22 @@ export function AccountCard() {
   const { currency } = useCurrency()
   const { data: fiat } = useFiat()
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set())
+  const [selectedTag, setSelectedTag] = useState('all')
+
+  const tags = useMemo(
+    () =>
+      [
+        ...new Set(accounts.data?.flatMap((account) => account.tags) ?? []),
+      ].sort(),
+    [accounts.data]
+  )
+
+  const filteredAccounts = useMemo(() => {
+    if (selectedTag === 'all') return accounts.data
+    return accounts.data?.filter((account) =>
+      account.tags.includes(selectedTag)
+    )
+  }, [accounts.data, selectedTag])
 
   // Invert the per-token account breakdown into per-account holdings
   const holdingsByAccount = useMemo(() => {
@@ -91,9 +114,22 @@ export function AccountCard() {
 
   return (
     <Card>
-      <CardHeader className="flex items-center justify-between gap-2">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle>Accounts</CardTitle>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={selectedTag} onValueChange={setSelectedTag}>
+            <SelectTrigger className="w-44" aria-label="Filter accounts by tag">
+              <SelectValue placeholder="Filter by tag" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All tags</SelectItem>
+              {tags.map((tag) => (
+                <SelectItem key={tag} value={tag}>
+                  {tag}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <AccountDialog prompt="Add" />
         </div>
       </CardHeader>
@@ -110,7 +146,7 @@ export function AccountCard() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {accounts.data?.map((account) => {
+            {filteredAccounts?.map((account) => {
               const isExpanded = expandedRows.has(account.id)
               const holdings = holdingsByAccount.get(account.id) ?? []
 
@@ -243,6 +279,18 @@ export function AccountCard() {
                 </Fragment>
               )
             })}
+            {filteredAccounts?.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={6}
+                  className="text-muted-foreground py-8 text-center"
+                >
+                  {selectedTag === 'all'
+                    ? 'No accounts yet.'
+                    : 'No accounts found for the selected tag.'}
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </CardContent>
