@@ -22,7 +22,7 @@
     "ioredis": "^5.11.1",
     "kysely": "^0.28.17",
     "kysely-bun-worker": "^1.2.1",
-    "viem": "^2.55.15",
+    "viem": "^2.58.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {
