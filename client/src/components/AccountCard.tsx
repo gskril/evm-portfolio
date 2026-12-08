@@ -271,6 +271,21 @@ export function AccountCard() {
                                 </div>
                               </div>
                             ))}
+                            <div className="flex items-center justify-between p-2 text-sm font-semibold">
+                              <span>Total</span>
+                              <span className="min-w-28 text-right tabular-nums">
+                                {fiat &&
+                                  currency &&
+                                  formatCurrency(
+                                    holdings.reduce(
+                                      (total, holding) =>
+                                        total + holding.ethValue,
+                                      0
+                                    ) / fiat.getRate(currency),
+                                    currency
+                                  )}
+                              </span>
+                            </div>
                           </div>
                         )}
                       </TableCell>
