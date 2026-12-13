@@ -1,15 +1,8 @@
-import { useMemo, useState } from 'react'
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts'
+import { Suspense, lazy } from 'react'
+import { useMediaQuery } from 'usehooks-ts'
 
 import { RefreshPortfolioButton } from '@/components/PortfolioCard'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart'
 import { useCurrency } from '@/hooks/useCurrency'
 import {
   useBalances,
@@ -17,61 +10,27 @@ import {
   useFiat,
   useNetworthTimeSeries,
 } from '@/hooks/useHono'
-import { cn, formatCurrency } from '@/lib/utils'
+import { formatCurrency } from '@/lib/utils'
 
-const allTimeRanges = [
-  { label: '1M', days: 30 },
-  { label: '3M', days: 90 },
-  { label: '6M', days: 180 },
-  { label: '1Y', days: 365 },
-  { label: 'All', days: undefined },
-] as const
+const NetworthChart = lazy(() => import('@/components/NetworthChart'))
 
-const chartConfig = {
-  value: {
-    label: 'Value',
-  },
-  desktop: {
-    label: 'Desktop',
-    color: 'var(--card-foreground)',
-  },
-} satisfies ChartConfig
+function PortfolioHistory({ currency }: { currency: 'ETH' | 'USD' }) {
+  const { data } = useNetworthTimeSeries(currency)
+  if (!data || data.length <= 5) return null
+
+  return (
+    <Suspense fallback={<div className="h-[250px] w-full" />}>
+      <NetworthChart currency={currency} allNetworthData={data} />
+    </Suspense>
+  )
+}
 
 export function Home() {
   const balances = useBalances()
   const { currency } = useCurrency()
   const { data: fiat } = useFiat()
   const ethValuesByAccount = useEthValuesByAccount()
-  const { data: allNetworthData } = useNetworthTimeSeries(currency)
-  const [selectedRange, setSelectedRange] = useState<number | undefined>(90)
-
-  const dataSpanDays = useMemo(() => {
-    if (!allNetworthData || allNetworthData.length < 2) return 0
-    const first = allNetworthData[0].timestamp
-    const last = allNetworthData[allNetworthData.length - 1].timestamp
-    return (last - first) / (24 * 60 * 60 * 1000)
-  }, [allNetworthData])
-
-  const timeRanges = useMemo(() => {
-    // Show a range option only if data spans beyond the previous smaller range
-    // e.g. show "3M" only if we have more than 30 days of data
-    return allTimeRanges.filter((range) => {
-      if (range.days === undefined) return true // "All" always shown
-      // Find the previous range's days (the one before this in the list)
-      const idx = allTimeRanges.indexOf(range)
-      const prevDays = idx > 0 ? (allTimeRanges[idx - 1].days ?? 0) : 0
-      return dataSpanDays > prevDays
-    })
-  }, [dataSpanDays])
-
-  const networthTimeSeries = useMemo(() => {
-    if (!allNetworthData) return undefined
-    if (selectedRange === undefined) return allNetworthData
-    const latestTimestamp = allNetworthData.at(-1)?.timestamp
-    if (latestTimestamp === undefined) return allNetworthData
-    const cutoff = latestTimestamp - selectedRange * 24 * 60 * 60 * 1000
-    return allNetworthData.filter((item) => item.timestamp >= cutoff)
-  }, [allNetworthData, selectedRange])
+  const isDesktop = useMediaQuery('(min-width: 64rem)')
 
   return (
     <>
@@ -102,98 +61,9 @@ export function Home() {
             </span>
           </div>
 
-          <div
-            className={cn(
-              'relative hidden w-full',
-              (currency === 'USD' || currency === 'ETH') &&
-                !!networthTimeSeries &&
-                networthTimeSeries.length > 5 &&
-                'lg:block'
-            )}
-          >
-            {timeRanges.length > 1 && (
-              <div className="absolute top-0 right-0 z-10 flex gap-1">
-                {timeRanges.map((range) => (
-                  <Button
-                    key={range.label}
-                    variant={selectedRange === range.days ? 'default' : 'ghost'}
-                    size="sm"
-                    className="h-6 px-2 text-xs"
-                    onClick={() => setSelectedRange(range.days)}
-                  >
-                    {range.label}
-                  </Button>
-                ))}
-              </div>
-            )}
-            <ChartContainer
-              config={chartConfig}
-              className="aspect-auto h-[250px] w-full"
-            >
-              <LineChart
-                accessibilityLayer
-                data={networthTimeSeries}
-                margin={{
-                  left: 12,
-                  right: 12,
-                  top: timeRanges.length > 1 ? 32 : 4,
-                }}
-              >
-                <CartesianGrid vertical={false} />
-                <XAxis
-                  dataKey="timestamp"
-                  type="number"
-                  domain={['dataMin', 'dataMax']}
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                  minTickGap={36}
-                  tickFormatter={(value) => {
-                    const date = new Date(value)
-                    return date.toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      ...((selectedRange ?? 366) > 180 && {
-                        year: '2-digit',
-                      }),
-                    })
-                  }}
-                />
-                <YAxis
-                  domain={['dataMin', 'dataMax']}
-                  axisLine={false}
-                  tick={false}
-                />
-                <ChartTooltip
-                  content={
-                    <ChartTooltipContent
-                      indicator="dot"
-                      labelFormatter={(_value, payload) => {
-                        const timestamp = payload?.[0]?.payload?.timestamp
-                        if (!timestamp) return ''
-                        return new Date(timestamp).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          hour: 'numeric',
-                          minute: 'numeric',
-                        })
-                      }}
-                      formatter={(value) =>
-                        formatCurrency(value as number, currency ?? 'USD')
-                      }
-                    />
-                  }
-                />
-                <Line
-                  dataKey="value"
-                  type="linear"
-                  stroke="var(--color-desktop)"
-                  strokeWidth={2}
-                  dot={false}
-                />
-              </LineChart>
-            </ChartContainer>
-          </div>
+          {isDesktop && (currency === 'USD' || currency === 'ETH') && (
+            <PortfolioHistory currency={currency} />
+          )}
         </CardContent>
       </Card>
 
