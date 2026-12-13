@@ -13,15 +13,9 @@ import {
   useFiat,
 } from '../hooks/useHono'
 import { formatCurrency, toFixed } from '../lib/utils'
+import { TagFilter } from './TagFilter'
 import { Button } from './ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select'
 import {
   Table,
   TableBody,
@@ -38,19 +32,11 @@ export function PortfolioCard() {
   const { currency } = useCurrency()
   const { data: fiat } = useFiat()
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set())
-  const [selectedTag, setSelectedTag] = useState('all')
-
-  const tags = useMemo(
-    () =>
-      [
-        ...new Set(accounts.data?.flatMap((account) => account.tags) ?? []),
-      ].sort(),
-    [accounts.data]
-  )
+  const [selectedTag, setSelectedTag] = useState<string | null>(null)
 
   const filteredPortfolio = useMemo(() => {
     if (!balances.data) return undefined
-    if (selectedTag === 'all') return balances.data
+    if (selectedTag === null) return balances.data
 
     const accountIds = new Set(
       accounts.data
@@ -108,19 +94,12 @@ export function PortfolioCard() {
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle>Multichain Portfolio </CardTitle>
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={selectedTag} onValueChange={setSelectedTag}>
-            <SelectTrigger className="w-44" aria-label="Filter holdings by tag">
-              <SelectValue placeholder="Filter by tag" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All tags</SelectItem>
-              {tags.map((tag) => (
-                <SelectItem key={tag} value={tag}>
-                  {tag}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <TagFilter
+            accounts={accounts.data}
+            label="Filter holdings by tag"
+            value={selectedTag}
+            onChange={setSelectedTag}
+          />
           <RefreshPortfolioButton />
         </div>
       </CardHeader>
