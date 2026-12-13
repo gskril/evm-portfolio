@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import type { VariantProps } from 'class-variance-authority'
 import { Pencil, Trash } from 'lucide-react'
 import { useState } from 'react'
@@ -14,6 +15,7 @@ import {
 } from '@/components/ui/select'
 import {
   honoClient,
+  invalidateBalances,
   throwIfNotOk,
   useAccounts,
   useOffchainBalances,
@@ -51,7 +53,10 @@ import {
 
 // Allow users to edit the balance of offchain accounts
 export function BalanceCard() {
+  const queryClient = useQueryClient()
   const offchainBalances = useOffchainBalances()
+  const { data: accounts } = useAccounts('offchain')
+  const { data: tokens } = useTokens()
 
   return (
     <Card>
@@ -62,7 +67,9 @@ export function BalanceCard() {
             Manage the balances of your manual accounts.
           </CardDescription>
         </div>
-        <div className="flex gap-2">{<BalanceDialog prompt="Add" />}</div>
+        <div className="flex gap-2">
+          <BalanceDialog prompt="Add" accounts={accounts} tokens={tokens} />
+        </div>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-2">
@@ -77,7 +84,7 @@ export function BalanceCard() {
           </TableHeader>
           <TableBody>
             {offchainBalances.data?.map((balance) => (
-              <TableRow key={`${balance.owner.id}:${balance.token}`}>
+              <TableRow key={`${balance.owner.id}:${balance.token.id}`}>
                 <TableCell>{balance.owner.name}</TableCell>
                 <TableCell>{balance.token.name}</TableCell>
                 <TableCell>{balance.balance}</TableCell>
@@ -85,11 +92,9 @@ export function BalanceCard() {
                 <TableCell className="flex justify-end gap-2">
                   <BalanceDialog
                     prompt="Edit"
-                    data={offchainBalances.data?.find(
-                      (b) =>
-                        b.owner.id === balance.owner.id &&
-                        b.token.id === balance.token.id
-                    )}
+                    data={balance}
+                    accounts={accounts}
+                    tokens={tokens}
                     variant="outline"
                     size="icon"
                   />
@@ -119,7 +124,7 @@ export function BalanceCard() {
                       toast.promise(promise, {
                         loading: 'Deleting...',
                         success: () => {
-                          offchainBalances.refetch()
+                          invalidateBalances(queryClient)
                           return 'Balance deleted'
                         },
                         error: 'Failed to delete balance',
@@ -145,16 +150,18 @@ const balanceFormSchema = zfd.formData({
 })
 
 function BalanceDialog({
+  accounts,
+  tokens,
   data,
   prompt,
   ...buttonProps
 }: {
+  accounts: ReturnType<typeof useAccounts>['data']
+  tokens: ReturnType<typeof useTokens>['data']
   data?: NonNullable<ReturnType<typeof useOffchainBalances>['data']>[number]
   prompt: 'Add' | 'Edit'
 } & VariantProps<typeof buttonVariants>) {
-  const offchainBalances = useOffchainBalances()
-  const accounts = useAccounts('offchain')
-  const tokens = useTokens()
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
 
   const defaultAccount = data?.owner.id?.toString()
@@ -176,8 +183,7 @@ function BalanceDialog({
       .$post({ json })
       .then(throwIfNotOk)
       .then(() => {
-        tokens.refetch()
-        offchainBalances.refetch()
+        invalidateBalances(queryClient)
         setOpen(false)
       })
     toast.promise(promise, {
@@ -197,7 +203,7 @@ function BalanceDialog({
               ? `${prompt} ${data?.token.name ?? 'token'} balance for ${data?.owner.name ?? 'account'}`
               : undefined
           }
-          disabled={!accounts.data?.length || !tokens.data?.length}
+          disabled={!accounts?.length || !tokens?.length}
         >
           {buttonProps.size === 'icon' ? <Pencil /> : prompt}
         </Button>
@@ -211,7 +217,7 @@ function BalanceDialog({
         </DialogHeader>
 
         {(() => {
-          if (!accounts.data || !tokens.data) {
+          if (!accounts || !tokens) {
             return <div>Loading...</div>
           }
 
@@ -235,7 +241,7 @@ function BalanceDialog({
                       <SelectValue placeholder="Select an account" />
                     </SelectTrigger>
                     <SelectContent>
-                      {accounts.data?.map((account) => (
+                      {accounts.map((account) => (
                         <SelectItem
                           key={account.id}
                           value={account.id.toString()}
@@ -258,7 +264,7 @@ function BalanceDialog({
                       <SelectValue placeholder="Select a token" />
                     </SelectTrigger>
                     <SelectContent>
-                      {tokens.data?.map((token) => (
+                      {tokens.map((token) => (
                         <SelectItem key={token.id} value={token.id.toString()}>
                           {token.symbol} on {token.chain!.name}
                         </SelectItem>

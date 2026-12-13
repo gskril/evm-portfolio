@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import type { VariantProps } from 'class-variance-authority'
 import { ChevronDownIcon, Pencil, Trash } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
@@ -8,10 +9,10 @@ import { zfd } from 'zod-form-data'
 import { useCurrency } from '../hooks/useCurrency'
 import {
   honoClient,
+  invalidateBalances,
   throwIfNotOk,
   useAccounts,
   useBalances,
-  useEthValuesByAccount,
   useFiat,
 } from '../hooks/useHono'
 import { formatCurrency, toFixed } from '../lib/utils'
@@ -47,9 +48,8 @@ import {
 
 export function AccountCard() {
   const accounts = useAccounts()
-  const balances = useBalances()
-  const { refetch: refetchBalances } = balances
-  const { refetch: refetchBalancesByAccount } = useEthValuesByAccount()
+  const queryClient = useQueryClient()
+  const { data: balances, isLoading: loadingBalances } = useBalances()
   const { currency } = useCurrency()
   const { data: fiat } = useFiat()
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set())
@@ -75,13 +75,13 @@ export function AccountCard() {
     const map = new Map<
       number,
       {
-        token: NonNullable<typeof balances.data>['tokens'][number]
+        token: NonNullable<typeof balances>['tokens'][number]
         balance: number
         ethValue: number
       }[]
     >()
 
-    for (const token of balances.data?.tokens ?? []) {
+    for (const token of balances?.tokens ?? []) {
       for (const item of token.accountBreakdown) {
         const holdings = map.get(item.account.id) ?? []
         holdings.push({
@@ -98,7 +98,7 @@ export function AccountCard() {
     }
 
     return map
-  }, [balances.data])
+  }, [balances])
 
   const toggleRow = (accountId: number) => {
     setExpandedRows((prev) => {
@@ -188,7 +188,7 @@ export function AccountCard() {
 
                     <TableCell className="flex justify-end gap-2">
                       <AccountDialog
-                        accountId={account.id}
+                        selectedAccount={account}
                         prompt="Edit"
                         size="icon"
                         variant="outline"
@@ -214,9 +214,10 @@ export function AccountCard() {
                           toast.promise(promise, {
                             loading: 'Deleting account...',
                             success: () => {
-                              accounts.refetch()
-                              refetchBalances()
-                              refetchBalancesByAccount()
+                              void queryClient.invalidateQueries({
+                                queryKey: ['accounts'],
+                              })
+                              invalidateBalances(queryClient)
                               return 'Account deleted'
                             },
                             error: 'Failed to delete account',
@@ -232,7 +233,7 @@ export function AccountCard() {
                       <TableCell colSpan={6} className="p-0">
                         {holdings.length === 0 ? (
                           <div className="text-muted-foreground bg-muted/20 p-2 text-sm">
-                            {balances.isLoading
+                            {loadingBalances
                               ? 'Loading holdings...'
                               : 'No assets found for this account.'}
                           </div>
@@ -322,19 +323,15 @@ const addAccountSchema = zfd.formData({
 })
 
 function AccountDialog({
-  accountId,
+  selectedAccount,
   prompt,
   ...buttonProps
 }: {
-  accountId?: number
+  selectedAccount?: NonNullable<ReturnType<typeof useAccounts>['data']>[number]
   prompt: 'Add' | 'Edit'
 } & VariantProps<typeof buttonVariants>) {
-  const accounts = useAccounts()
-  const { refetch: refetchOffchainAccounts } = useAccounts('offchain')
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const selectedAccount = accounts.data?.find(
-    (account) => account.id === accountId
-  )
 
   async function handleAddAccount(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -362,8 +359,8 @@ function AccountDialog({
       .$post({ json })
       .then(throwIfNotOk)
       .then(() => {
-        accounts.refetch()
-        refetchOffchainAccounts()
+        void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+        invalidateBalances(queryClient)
         setOpen(false)
       })
 

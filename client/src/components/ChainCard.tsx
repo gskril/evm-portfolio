@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import type { VariantProps } from 'class-variance-authority'
 import { Pencil, Trash } from 'lucide-react'
 import { useState } from 'react'
@@ -6,11 +7,9 @@ import { zfd } from 'zod-form-data'
 
 import {
   honoClient,
+  invalidateBalances,
   throwIfNotOk,
-  useBalances,
   useChains,
-  useEthValuesByAccount,
-  useTokens,
 } from '../hooks/useHono'
 import { Button } from './ui/button'
 import { buttonVariants } from './ui/button-variants'
@@ -49,9 +48,7 @@ const addChainSchema = zfd.formData({
 
 export function ChainCard() {
   const chains = useChains()
-  const { refetch: refetchTokens } = useTokens()
-  const { refetch: refetchBalances } = useBalances()
-  const { refetch: refetchBalancesByAccount } = useEthValuesByAccount()
+  const queryClient = useQueryClient()
 
   function handleDeleteChain(chainId: number) {
     const chain = chains.data?.find((item) => item.id === chainId)
@@ -72,9 +69,8 @@ export function ChainCard() {
       loading: 'Deleting chain...',
       success: () => {
         chains.refetch()
-        refetchTokens()
-        refetchBalances()
-        refetchBalancesByAccount()
+        void queryClient.invalidateQueries({ queryKey: ['tokens'] })
+        invalidateBalances(queryClient)
         return 'Chain deleted'
       },
       error: 'Failed to delete chain',
@@ -130,7 +126,7 @@ export function ChainCard() {
                   <div className="flex justify-end gap-2">
                     <ChainDialog
                       prompt="Edit"
-                      chainId={chain.id}
+                      selectedChain={chain}
                       variant="outline"
                       size="icon"
                     />
@@ -156,15 +152,14 @@ export function ChainCard() {
 
 function ChainDialog({
   prompt,
-  chainId,
+  selectedChain,
   ...buttonProps
 }: {
   prompt: 'Add' | 'Edit'
-  chainId?: number
+  selectedChain?: NonNullable<ReturnType<typeof useChains>['data']>[number]
 } & VariantProps<typeof buttonVariants>) {
-  const chains = useChains()
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const selectedChain = chains.data?.find((chain) => chain.id === chainId)
 
   async function handleAddChain(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -181,7 +176,9 @@ function ChainDialog({
       .$post({ json })
       .then(throwIfNotOk)
       .then(() => {
-        chains.refetch()
+        void queryClient.invalidateQueries({ queryKey: ['chains'] })
+        void queryClient.invalidateQueries({ queryKey: ['tokens'] })
+        invalidateBalances(queryClient)
         setOpen(false)
       })
 
