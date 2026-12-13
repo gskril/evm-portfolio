@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { type QueryClient, useQuery } from '@tanstack/react-query'
 import { hc } from 'hono/client'
 import { Client } from 'server/hc'
 
@@ -69,6 +69,14 @@ export function useTokens() {
       return res.json()
     },
   })
+}
+
+// Balance responses embed account, token and chain details. Invalidate all
+// cached variants, including inactive ones, without mounting extra queries.
+export function invalidateBalances(queryClient: QueryClient) {
+  for (const key of ['balances', 'ethValuesByAccount', 'offchainBalances']) {
+    void queryClient.invalidateQueries({ queryKey: [key] })
+  }
 }
 
 export function useBalances() {

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Trash } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -30,10 +31,9 @@ import {
 
 import {
   honoClient,
+  invalidateBalances,
   throwIfNotOk,
-  useBalances,
   useChains,
-  useEthValuesByAccount,
   useTokens,
 } from '../hooks/useHono'
 import { Button } from './ui/button'
@@ -48,8 +48,7 @@ const addTokenSchema = zfd.formData({
 
 export function TokenCard() {
   const tokens = useTokens()
-  const { refetch: refetchBalances } = useBalances()
-  const { refetch: refetchBalancesByAccount } = useEthValuesByAccount()
+  const queryClient = useQueryClient()
 
   return (
     <Card>
@@ -126,8 +125,7 @@ export function TokenCard() {
                         loading: 'Deleting token...',
                         success: () => {
                           tokens.refetch()
-                          refetchBalances()
-                          refetchBalancesByAccount()
+                          invalidateBalances(queryClient)
                           return 'Token deleted'
                         },
                         error: 'Failed to delete token',
@@ -148,7 +146,7 @@ export function TokenCard() {
 
 function TokenDialog() {
   const { data: chains } = useChains()
-  const { refetch: refetchTokens } = useTokens()
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
 
   async function handleAddToken(e: React.FormEvent<HTMLFormElement>) {
@@ -166,7 +164,7 @@ function TokenDialog() {
       .$post({ json })
       .then(throwIfNotOk)
       .then(() => {
-        refetchTokens()
+        void queryClient.invalidateQueries({ queryKey: ['tokens'] })
         setOpen(false)
       })
 
