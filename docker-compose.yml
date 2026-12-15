@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - '8580:8580' # Client port
+      - '8580:8580' # Client, API and bull-board
     volumes:
       - sqlite_data:/app/data
     environment:
@@ -20,7 +20,7 @@ services:
           'CMD',
           'bun',
           '-e',
-          "const response = await fetch('http://127.0.0.1:8580/'); process.exit(response.ok ? 0 : 1)",
+          "const response = await fetch('http://127.0.0.1:8580/api/chains'); process.exit(response.ok ? 0 : 1)",
         ]
       interval: 30s
       timeout: 10s

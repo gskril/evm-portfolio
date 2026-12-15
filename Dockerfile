@@ -24,22 +24,34 @@ RUN bun run build
 WORKDIR /app/client
 RUN bun run build
 
+# Production dependencies for the server workspace only (no Vite, React, etc.)
+FROM oven/bun:1.4.4 AS deps
+
+WORKDIR /app
+
+COPY package.json .
+COPY bun.lock .
+COPY client/package.json ./client/
+COPY server/package.json ./server/
+
+RUN bun install --frozen-lockfile --production --ignore-scripts --filter server
+
 # Start a new stage for the runtime
 FROM oven/bun:1.4.5
 
 WORKDIR /app
 
+ENV NODE_ENV=production
+
 # Copy built artifacts and dependencies
 COPY --from=builder /app/server/dist ./server/dist
 COPY --from=builder /app/client/dist ./client/dist
-COPY --from=builder /app/client/vite.config.ts ./client/vite.config.ts
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=deps /app/node_modules ./node_modules
 COPY package.json .
-COPY client/package.json ./client/
 COPY server/package.json ./server/
 
-# Only the Vite preview server is public; it proxies /api to the backend.
+# A single Bun server serves the client, the API under /api and bull-board
+# under /dashboard.
 EXPOSE 8580
 
-# Start both applications using concurrently
 CMD ["bun", "run", "start"]

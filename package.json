@@ -10,9 +10,7 @@
     "build:client": "cd client && bun run build",
     "build:server": "cd server && bun run build",
     "build": "bun run build:client && bun run build:server",
-    "start:client": "cd client && bun run start",
-    "start:server": "cd server && bun run start",
-    "start": "concurrently \"bun run start:server\" \"bun run start:client\"",
+    "start": "cd server && bun run start:prod",
     "postinstall": "bun run build:server"
   },
   "workspaces": [

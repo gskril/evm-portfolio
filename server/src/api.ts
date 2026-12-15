@@ -16,7 +16,7 @@ import { setupDefaultChains, setupDefaultTokens } from './handlers/setup'
 import { addToken, deleteToken, getTokens } from './handlers/tokens'
 
 export const api = new Hono()
-// Browser traffic arrives through the same-origin Vite proxy. Do not enable
+// Browser traffic arrives same-origin (Vite proxy in dev, production.ts in prod). Do not enable
 // cross-origin access here without an explicit, deployment-specific allowlist.
 
 // API Routes

@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc",
     "start": "bun run dist/index.js",
+    "start:prod": "bun run dist/production.js",
     "dev": "concurrently \"bun run --hot src/index.ts\" \"tsc --watch\""
   },
   "exports": {
