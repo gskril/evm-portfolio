@@ -25,7 +25,7 @@ WORKDIR /app/client
 RUN bun run build
 
 # Production dependencies for the server workspace only (no Vite, React, etc.)
-FROM oven/bun:1.4.4 AS deps
+FROM oven/bun:1.4.5 AS deps
 
 WORKDIR /app
 
