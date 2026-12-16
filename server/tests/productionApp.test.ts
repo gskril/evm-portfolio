@@ -59,11 +59,21 @@ test('serves index.html for client-side routes, uncached', async () => {
   expect(json.status).toBe(404)
 })
 
-test('only answers to IPs, localhost and allowed hosts', async () => {
+test('only answers to allowed hosts and localhost origins', async () => {
   const status = async (host: string) =>
     (await app.request('/api/nope', { headers: { host } })).status
   expect(await status('evil.example')).toBe(403)
   expect(await status('portfolio.home.lan')).toBe(404)
   expect(await status('192.168.1.10:8580')).toBe(404)
   expect(await status('localhost:8580')).toBe(404)
+
+  // Cross-origin reads only from localhost pages, like Vite's default.
+  const allowOrigin = async (origin: string) =>
+    (await app.request('/api/nope', { headers: { origin } })).headers.get(
+      'access-control-allow-origin'
+    )
+  expect(await allowOrigin('http://localhost:3000')).toBe(
+    'http://localhost:3000'
+  )
+  expect(await allowOrigin('https://evil.example')).toBeNull()
 })

@@ -28,5 +28,9 @@ export default {
   port,
   hostname: '0.0.0.0',
   development: false,
+  // Handlers that call RPC (adding an account by ENS name, adding a token)
+  // can outlast Bun's 10s default while viem retries a slow node. Let them
+  // finish instead of dropping the connection.
+  idleTimeout: 120,
   fetch: createProductionApp(app, clientDist, { allowedHosts }).fetch,
 }

@@ -1,6 +1,7 @@
 import { type Context, Hono, type Next } from 'hono'
 import { serveStatic } from 'hono/bun'
 import { compress } from 'hono/compress'
+import { cors } from 'hono/cors'
 import { createHash } from 'node:crypto'
 import { isIP } from 'node:net'
 import path from 'node:path'
@@ -9,6 +10,7 @@ import path from 'node:path'
  * Wraps the API app so a single Bun server can serve the whole application in
  * production, matching what `vite preview` and its proxy used to do:
  *
+ * - cross-origin requests are only allowed from localhost origins (CORS)
  * - requests with an unexpected `Host` header are rejected (DNS rebinding)
  * - `/api/*` → the API app with the `/api` prefix stripped
  * - `/dashboard/*` → the API app unchanged (bull-board's UI and assets)
@@ -21,6 +23,15 @@ export function createProductionApp(
   { allowedHosts = [] }: { allowedHosts?: string[] } = {}
 ) {
   const root = new Hono()
+
+  // Vite's default CORS policy: only pages served from localhost may read
+  // responses cross-origin.
+  root.use(
+    '*',
+    cors({
+      origin: (origin) => (LOCALHOST_ORIGIN.test(origin) ? origin : null),
+    })
+  )
 
   // The app has no auth, so like Vite only answer to IPs, localhost and hosts
   // the user allowed. Otherwise any website could read and change the
@@ -96,6 +107,10 @@ export function createProductionApp(
 
   return root
 }
+
+// Vite's `defaultAllowedOrigins`.
+const LOCALHOST_ORIGIN =
+  /^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/
 
 /** Same rules as Vite's `allowedHosts` check (host-validation-middleware). */
 export function isHostAllowed(
