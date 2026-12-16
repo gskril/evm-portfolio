@@ -11,11 +11,22 @@ const clientDist =
 
 const port = Number(process.env.PORT ?? 8580)
 
+// Hostnames (comma-separated, `.example.com` for subdomains) the app may be
+// reached at besides IPs and localhost, e.g. behind a reverse proxy. The Vite
+// variable is still read so existing deployments keep working.
+const allowedHosts = [
+  process.env.ALLOWED_HOSTS,
+  process.env.__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS,
+]
+  .flatMap((value) => value?.split(',') ?? [])
+  .map((host) => host.trim())
+  .filter(Boolean)
+
 console.log(`Serving ${clientDist} and the API on port ${port}`)
 
 export default {
   port,
   hostname: '0.0.0.0',
   development: false,
-  fetch: createProductionApp(app, clientDist).fetch,
+  fetch: createProductionApp(app, clientDist, { allowedHosts }).fetch,
 }

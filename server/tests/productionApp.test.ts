@@ -14,10 +14,12 @@ beforeAll(async () => {
   await writeFile(path.join(clientDist, 'index.html'), '<html>shell</html>')
 
   const api = new Hono()
-    .post('/accounts', (c) => c.text(`accounts ${c.req.query('q')}`))
+    .post('/accounts', async (c) =>
+      c.text(`accounts ${c.req.query('q')} ${(await c.req.json()).name}`)
+    )
     .get('/dashboard/static/*', (c) => c.text(`asset ${c.req.path}`))
 
-  app = createProductionApp(api, clientDist)
+  app = createProductionApp(api, clientDist, { allowedHosts: ['.home.lan'] })
 })
 
 afterAll(async () => {
@@ -25,8 +27,12 @@ afterAll(async () => {
 })
 
 test('forwards /api requests with the prefix stripped, like the Vite proxy', async () => {
-  const res = await app.request('/api/accounts?q=1', { method: 'POST' })
-  expect(await res.text()).toBe('accounts 1')
+  const res = await app.request('/api/accounts?q=1', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'a' }),
+  })
+  expect(await res.text()).toBe('accounts 1 a')
 
   // Unknown API routes must not fall through to the SPA shell.
   expect((await app.request('/api/nope')).status).toBe(404)
@@ -41,8 +47,23 @@ test('serves bull-board at /dashboard and at /api/dashboard', async () => {
   }
 })
 
-test('serves index.html for client-side routes', async () => {
+test('serves index.html for client-side routes, uncached', async () => {
   const res = await app.request('/accounts')
   expect(res.status).toBe(200)
+  expect(res.headers.get('cache-control')).toBe('no-cache')
   expect(await res.text()).toBe('<html>shell</html>')
+
+  const json = await app.request('/accounts', {
+    headers: { accept: 'application/json' },
+  })
+  expect(json.status).toBe(404)
+})
+
+test('only answers to IPs, localhost and allowed hosts', async () => {
+  const status = async (host: string) =>
+    (await app.request('/api/nope', { headers: { host } })).status
+  expect(await status('evil.example')).toBe(403)
+  expect(await status('portfolio.home.lan')).toBe(404)
+  expect(await status('192.168.1.10:8580')).toBe(404)
+  expect(await status('localhost:8580')).toBe(404)
 })
