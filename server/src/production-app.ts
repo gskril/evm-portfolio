@@ -87,7 +87,12 @@ export function createProductionApp(
     const etag = `W/"${createHash('sha1').update(html).digest('base64url')}"`
     c.header('Cache-Control', 'no-cache')
     c.header('ETag', etag)
-    if (c.req.header('if-none-match') === etag) return c.body(null, 304)
+    if (etagMatches(c.req.header('if-none-match'), etag)) {
+      // Keep the Vary the full (possibly gzipped) response had, so caches
+      // that refresh their stored copy from this 304 keep keying on it.
+      c.header('Vary', 'Accept-Encoding', { append: true })
+      return c.body(null, 304)
+    }
     return c.html(html)
   }
   root.get('/', serveIndex)
@@ -136,4 +141,13 @@ export function isHostAllowed(
       (allowed.startsWith('.') &&
         (allowed.slice(1) === hostname || hostname.endsWith(allowed)))
   )
+}
+
+// Weak comparison, as If-None-Match requires: any listed tag (or `*`) matches.
+function etagMatches(header: string | undefined, etag: string) {
+  if (!header) return false
+  const opaque = (tag: string) => tag.trim().replace(/^W\//, '')
+  return header
+    .split(',')
+    .some((tag) => tag.trim() === '*' || opaque(tag) === opaque(etag))
 }
