@@ -5,6 +5,7 @@ import { defineConfig } from 'vite'
 
 const backendTarget = 'http://127.0.0.1:8579'
 
+// Dev-only proxy; production routing lives in server/src/production-app.ts.
 const backendProxy = {
   '/api': {
     target: backendTarget,
@@ -20,9 +21,6 @@ const backendProxy = {
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    proxy: backendProxy,
-  },
-  preview: {
     proxy: backendProxy,
   },
   resolve: {

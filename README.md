@@ -35,8 +35,9 @@ services:
       - 8580:8580
     environment:
       - REDIS_URL=redis://redis:6379
-      # Use this if you visit your local server from a different hostname
-      # - __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=
+      # Use this if you visit your server from a hostname (comma-separated, `.example.com` for subdomains).
+      # IPs and localhost always work. The old __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS is still read.
+      # - ALLOWED_HOSTS=
     depends_on:
       - redis
     volumes:

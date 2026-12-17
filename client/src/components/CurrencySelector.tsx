@@ -1,5 +1,3 @@
-import { useEffect } from 'react'
-
 import { useCurrency } from '@/hooks/useCurrency'
 import { useFiat } from '@/hooks/useHono'
 
@@ -14,15 +12,6 @@ import {
 export function CurrencySelector() {
   const currencies = useFiat()
   const { currency, setCurrency } = useCurrency()
-
-  useEffect(() => {
-    if (
-      currencies.data &&
-      !currencies.data.array.some((item) => item.label === currency)
-    ) {
-      setCurrency('ETH')
-    }
-  }, [currencies.data, currency, setCurrency])
 
   return (
     <Select value={currency} onValueChange={(value) => setCurrency(value)}>
