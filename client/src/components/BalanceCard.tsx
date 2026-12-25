@@ -216,85 +216,72 @@ function BalanceDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {(() => {
-          if (!accounts || !tokens) {
-            return <div>Loading...</div>
-          }
-
-          return (
-            <>
-              <form
-                id="balance"
-                onSubmit={handleSubmit}
-                className="flex flex-col gap-4"
+        <form
+          id="balance"
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-4"
+        >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="account" className="gap-1">
+              Account
+            </Label>
+            <Select name="account" defaultValue={defaultAccount}>
+              <SelectTrigger
+                id="account"
+                className="w-full"
+                disabled={!!defaultAccount}
               >
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="account" className="gap-1">
-                    Account
-                  </Label>
-                  <Select name="account" defaultValue={defaultAccount}>
-                    <SelectTrigger
-                      id="account"
-                      className="w-full"
-                      disabled={!!defaultAccount}
-                    >
-                      <SelectValue placeholder="Select an account" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {accounts.map((account) => (
-                        <SelectItem
-                          key={account.id}
-                          value={account.id.toString()}
-                        >
-                          {account.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <SelectValue placeholder="Select an account" />
+              </SelectTrigger>
+              <SelectContent>
+                {accounts?.map((account) => (
+                  <SelectItem key={account.id} value={account.id.toString()}>
+                    {account.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="token">Token</Label>
-                  <Select name="token" defaultValue={defaultToken}>
-                    <SelectTrigger
-                      id="token"
-                      className="w-full"
-                      disabled={!!defaultToken}
-                    >
-                      <SelectValue placeholder="Select a token" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {tokens.map((token) => (
-                        <SelectItem key={token.id} value={token.id.toString()}>
-                          {token.symbol} on {token.chain!.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="token">Token</Label>
+            <Select name="token" defaultValue={defaultToken}>
+              <SelectTrigger
+                id="token"
+                className="w-full"
+                disabled={!!defaultToken}
+              >
+                <SelectValue placeholder="Select a token" />
+              </SelectTrigger>
+              <SelectContent>
+                {tokens?.map((token) => (
+                  <SelectItem key={token.id} value={token.id.toString()}>
+                    {token.symbol} on {token.chain!.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="amount">Amount</Label>
-                  <Input
-                    id="amount"
-                    name="amount"
-                    type="number"
-                    min="0"
-                    step="any"
-                    required
-                    defaultValue={defaultAmount}
-                  />
-                </div>
-              </form>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="amount">Amount</Label>
+            <Input
+              id="amount"
+              name="amount"
+              type="number"
+              min="0"
+              step="any"
+              required
+              defaultValue={defaultAmount}
+            />
+          </div>
+        </form>
 
-              <DialogFooter>
-                <Button type="submit" form="balance">
-                  Save
-                </Button>
-              </DialogFooter>
-            </>
-          )
-        })()}
+        <DialogFooter>
+          <Button type="submit" form="balance">
+            Save
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

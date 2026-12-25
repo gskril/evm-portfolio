@@ -19,11 +19,7 @@ const allTimeRanges = [
 ] as const
 
 const chartConfig = {
-  value: {
-    label: 'Value',
-  },
   desktop: {
-    label: 'Desktop',
     color: 'var(--card-foreground)',
   },
 } satisfies ChartConfig
@@ -47,7 +43,6 @@ export default function NetworthChart({ currency, allNetworthData }: Props) {
     // e.g. show "3M" only if we have more than 30 days of data
     return allTimeRanges.filter((range, idx) => {
       if (range.days === undefined) return true // "All" always shown
-      // Find the previous range's days (the one before this in the list)
       const prevDays = idx > 0 ? (allTimeRanges[idx - 1].days ?? 0) : 0
       return dataSpanDays > prevDays
     })
@@ -55,8 +50,8 @@ export default function NetworthChart({ currency, allNetworthData }: Props) {
 
   const networthTimeSeries = useMemo(() => {
     if (selectedRange === undefined) return allNetworthData
-    const latestTimestamp = allNetworthData.at(-1)?.timestamp
-    if (latestTimestamp === undefined) return allNetworthData
+    const latestTimestamp =
+      allNetworthData[allNetworthData.length - 1].timestamp
     const cutoff = latestTimestamp - selectedRange * 24 * 60 * 60 * 1000
     return allNetworthData.filter((item) => item.timestamp >= cutoff)
   }, [allNetworthData, selectedRange])
