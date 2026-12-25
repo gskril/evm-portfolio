@@ -9,8 +9,6 @@ services:
       - sqlite_data:/app/data
     environment:
       - REDIS_URL=redis://redis:6379
-      - NODE_ENV=production
-    command: bun run start
     depends_on:
       redis:
         condition: service_healthy

@@ -1,16 +1,12 @@
-# Use the official Bun image
 FROM oven/bun:1.4.5 AS builder
 
-# Set working directory
 WORKDIR /app
 
-# Copy package files
 COPY package.json .
 COPY bun.lock .
 COPY client/package.json ./client/
 COPY server/package.json ./server/
 
-# Install dependencies
 RUN bun install --frozen-lockfile --ignore-scripts
 
 # Copy application source after installing dependencies to preserve layer caching.
@@ -20,7 +16,6 @@ COPY . .
 WORKDIR /app/server
 RUN bun run build
 
-# Build client
 WORKDIR /app/client
 RUN bun run build
 

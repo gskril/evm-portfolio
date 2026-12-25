@@ -1,5 +1,6 @@
 import { useLocalStorage } from 'usehooks-ts'
 
+import { formatCurrency } from '../lib/utils'
 import { useFiat } from './useHono'
 
 export function useCurrency() {
@@ -16,8 +17,14 @@ export function useCurrency() {
       ? 'ETH'
       : savedCurrency
 
+  // Undefined until the rates load
+  function formatEthValue(eth: number) {
+    return fiat && formatCurrency(eth / fiat.getRate(currency), currency)
+  }
+
   return {
     currency,
     setCurrency,
+    formatEthValue,
   }
 }

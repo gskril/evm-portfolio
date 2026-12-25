@@ -130,7 +130,6 @@ export async function getBalances(c: Context) {
   }))
 
   const enhancedBalances = balances.map((b) => {
-    // Get account breakdown for this token
     const accountsForToken = accountBalances
       .filter((ab) => ab.token === b.token)
       .map((ab) => ({
@@ -149,25 +148,6 @@ export async function getBalances(c: Context) {
       ...tokensWithChain.find((t) => t.id === b.token)!,
     }
   })
-
-  // Note: this isn't technically precise because different tokens could have
-  // the same address on different chains, but i've never seen that happen in
-  // practice, so I'd rather optimize for UX by combining stuff like (W)ETH
-  // across chains. Worst case, the totalEthValue will still be accurate
-  // (I think) just with a slightly different breakdown.
-  // const combinedBalances = enhancedBalances.reduce(
-  //   (acc, balance) => {
-  //     const existing = acc.find((b) => b.address === balance.address)
-  //     if (existing) {
-  //       existing.balance += balance.balance
-  //       existing.ethValue += balance.ethValue
-  //     } else {
-  //       acc.push({ ...balance })
-  //     }
-  //     return acc
-  //   },
-  //   [] as typeof enhancedBalances
-  // )
 
   const totalEthValue = enhancedBalances.reduce((acc, b) => acc + b.ethValue, 0)
   return c.json({ totalEthValue, tokens: enhancedBalances })

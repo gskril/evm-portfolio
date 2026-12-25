@@ -7,15 +7,15 @@ import { z } from 'zod'
 import { zfd } from 'zod-form-data'
 
 import { useCurrency } from '../hooks/useCurrency'
+import { useExpandedRows } from '../hooks/useExpandedRows'
 import {
   honoClient,
   invalidateBalances,
   throwIfNotOk,
   useAccounts,
   useBalances,
-  useFiat,
 } from '../hooks/useHono'
-import { formatCurrency, toFixed } from '../lib/utils'
+import { toFixed } from '../lib/utils'
 import { TagFilter } from './TagFilter'
 import { Button } from './ui/button'
 import { buttonVariants } from './ui/button-variants'
@@ -44,9 +44,8 @@ export function AccountCard() {
   const accounts = useAccounts()
   const queryClient = useQueryClient()
   const { data: balances, isLoading: loadingBalances } = useBalances()
-  const { currency } = useCurrency()
-  const { data: fiat } = useFiat()
-  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set())
+  const { formatEthValue } = useCurrency()
+  const { expandedRows, toggleRow } = useExpandedRows()
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
 
   const filteredAccounts = useMemo(() => {
@@ -85,18 +84,6 @@ export function AccountCard() {
 
     return map
   }, [balances])
-
-  const toggleRow = (accountId: number) => {
-    setExpandedRows((prev) => {
-      const newSet = new Set(prev)
-      if (newSet.has(accountId)) {
-        newSet.delete(accountId)
-      } else {
-        newSet.add(accountId)
-      }
-      return newSet
-    })
-  }
 
   return (
     <Card>
@@ -240,13 +227,7 @@ export function AccountCard() {
                                     {holding.token.symbol}
                                   </span>
                                   <span className="min-w-28 text-right font-medium tabular-nums">
-                                    {fiat &&
-                                      currency &&
-                                      formatCurrency(
-                                        holding.ethValue /
-                                          fiat.getRate(currency),
-                                        currency
-                                      )}
+                                    {formatEthValue(holding.ethValue)}
                                   </span>
                                 </div>
                               </div>
@@ -254,16 +235,13 @@ export function AccountCard() {
                             <div className="flex items-center justify-between p-2 text-sm font-semibold">
                               <span>Total</span>
                               <span className="min-w-28 text-right tabular-nums">
-                                {fiat &&
-                                  currency &&
-                                  formatCurrency(
-                                    holdings.reduce(
-                                      (total, holding) =>
-                                        total + holding.ethValue,
-                                      0
-                                    ) / fiat.getRate(currency),
-                                    currency
-                                  )}
+                                {formatEthValue(
+                                  holdings.reduce(
+                                    (total, holding) =>
+                                      total + holding.ethValue,
+                                    0
+                                  )
+                                )}
                               </span>
                             </div>
                           </div>

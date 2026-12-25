@@ -7,10 +7,8 @@ import { useCurrency } from '@/hooks/useCurrency'
 import {
   useBalances,
   useEthValuesByAccount,
-  useFiat,
   useNetworthTimeSeries,
 } from '@/hooks/useHono'
-import { formatCurrency } from '@/lib/utils'
 
 const NetworthChart = lazy(() => import('@/components/NetworthChart'))
 
@@ -27,8 +25,7 @@ function PortfolioHistory({ currency }: { currency: 'ETH' | 'USD' }) {
 
 export function Home() {
   const balances = useBalances()
-  const { currency } = useCurrency()
-  const { data: fiat } = useFiat()
+  const { currency, formatEthValue } = useCurrency()
   const ethValuesByAccount = useEthValuesByAccount()
   const isDesktop = useMediaQuery('(min-width: 64rem)')
 
@@ -43,17 +40,7 @@ export function Home() {
         <CardContent className="flex items-center justify-center gap-6">
           <div className="flex flex-col items-center justify-center gap-2">
             <h1 className="text-5xl font-semibold">
-              {(() => {
-                if (fiat && currency) {
-                  return formatCurrency(
-                    (balances.data?.totalEthValue ?? 0) /
-                      fiat.getRate(currency),
-                    currency
-                  )
-                }
-
-                return '...'
-              })()}
+              {formatEthValue(balances.data?.totalEthValue ?? 0) ?? '...'}
             </h1>
 
             <span className="text-muted-foreground min-w-48 text-center text-sm">
@@ -79,14 +66,7 @@ export function Home() {
                 className="flex items-center justify-between gap-4"
               >
                 <h2>{chain.name}</h2>
-                {fiat && currency && (
-                  <span>
-                    {formatCurrency(
-                      chain.totalEthValue / fiat.getRate(currency),
-                      currency
-                    )}
-                  </span>
-                )}
+                <span>{formatEthValue(chain.totalEthValue)}</span>
               </div>
             ))}
           </CardContent>
@@ -103,14 +83,7 @@ export function Home() {
                 className="flex items-center justify-between gap-4"
               >
                 <span>{account.owner.name}</span>
-                {fiat && currency && (
-                  <span>
-                    {formatCurrency(
-                      account.ethValue / fiat.getRate(currency),
-                      currency
-                    )}
-                  </span>
-                )}
+                <span>{formatEthValue(account.ethValue)}</span>
               </div>
             ))}
           </CardContent>

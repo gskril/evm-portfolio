@@ -1,7 +1,5 @@
 import { readFileSync, statSync } from 'node:fs'
 
-let isDockerCached: boolean
-
 function hasDockerEnv() {
   try {
     statSync('/.dockerenv')
@@ -20,9 +18,5 @@ function hasDockerCGroup() {
 }
 
 export function isDocker() {
-  if (isDockerCached === undefined) {
-    isDockerCached = hasDockerEnv() || hasDockerCGroup()
-  }
-
-  return isDockerCached
+  return hasDockerEnv() || hasDockerCGroup()
 }

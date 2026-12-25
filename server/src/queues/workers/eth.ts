@@ -35,7 +35,6 @@ async function processJob(job: Job<JobData>) {
   }
 
   const client = await getViemClient(job.data.chainId)
-  // Handle onchain account
   const rawBalance = await client.getBalance({
     address: job.data.owner.address,
   })

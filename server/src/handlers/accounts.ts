@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import type { Transaction } from 'kysely'
-import { isAddress } from 'viem'
+import { type Address, isAddress } from 'viem'
 import { z } from 'zod'
 
 import { getViemClient } from '../chains'
@@ -35,27 +35,15 @@ export async function getAccounts(c: Context) {
 
   const { type } = safeParse.data
 
-  let accounts
+  let query = db.selectFrom('accounts').selectAll()
 
-  switch (type) {
-    case 'onchain':
-      accounts = await db
-        .selectFrom('accounts')
-        .selectAll()
-        .where('address', 'is not', null)
-        .execute()
-      break
-    case 'offchain':
-      accounts = await db
-        .selectFrom('accounts')
-        .selectAll()
-        .where('address', 'is', null)
-        .execute()
-      break
-    default:
-      accounts = await db.selectFrom('accounts').selectAll().execute()
+  if (type === 'onchain') {
+    query = query.where('address', 'is not', null)
+  } else if (type === 'offchain') {
+    query = query.where('address', 'is', null)
   }
 
+  const accounts = await query.execute()
   const accountTags = await db.selectFrom('accountTags').selectAll().execute()
 
   return c.json(
@@ -68,27 +56,6 @@ export async function getAccounts(c: Context) {
     }))
   )
 }
-
-// Maybe will be relevant in the future but we don't need it right now
-// export async function getAccount(c: Context<BlankEnv, '/accounts/:address'>) {
-//   const address = c.req.param('address')
-
-//   if (!isAddress(address)) {
-//     return c.json({ error: 'Invalid address' }, 400)
-//   }
-
-//   const account = await db
-//     .selectFrom('accounts')
-//     .selectAll()
-//     .where('address', '=', address)
-//     .executeTakeFirst()
-
-//   if (!account) {
-//     return c.json({ error: 'Account not found' }, 404)
-//   }
-
-//   return c.json(account)
-// }
 
 const addAccountSchema = z.object({
   id: z.coerce.number().int().positive().optional(),
@@ -124,8 +91,8 @@ export async function addAccount(c: Context) {
     return c.json({ error: safeParse.error }, 400)
   }
 
-  const { id, description, tags } = safeParse.data
-  let { addressOrName, name } = safeParse.data
+  const { id, addressOrName, description, tags } = safeParse.data
+  let { name } = safeParse.data
 
   if (!addressOrName && !name) {
     return c.json(
@@ -180,29 +147,28 @@ export async function addAccount(c: Context) {
     return c.json({ success: true })
   }
 
+  let address: Address
+
   if (!isAddress(addressOrName)) {
     const client = await getViemClient(1)
     const ensAddress = await client.getEnsAddress({ name: addressOrName })
 
-    if (ensAddress) {
-      if (!name) {
-        name = addressOrName
-      }
-
-      addressOrName = ensAddress
-    } else {
+    if (!ensAddress) {
       return c.json({ error: 'Invalid address or ENS name' }, 400)
     }
-  }
 
-  if (!isAddress(addressOrName)) {
-    // This should be unreachable and is mainly a formality for TypeScript
-    return c.json({ error: 'Error resolving ENS name' }, 400)
+    if (!name) {
+      name = addressOrName
+    }
+
+    address = ensAddress
+  } else {
+    address = addressOrName
   }
 
   const data = {
-    address: addressOrName,
-    name: name ?? truncateAddress(addressOrName),
+    address,
+    name: name ?? truncateAddress(address),
     description,
   }
 
@@ -212,7 +178,7 @@ export async function addAccount(c: Context) {
   const existingAddress = await db
     .selectFrom('accounts')
     .select('id')
-    .where('address', '=', addressOrName)
+    .where('address', '=', address)
     .executeTakeFirst()
 
   if (existingAddress) {
