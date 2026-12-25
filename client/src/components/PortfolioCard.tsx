@@ -5,14 +5,14 @@ import { toast } from 'sonner'
 import { useQueues } from '@/hooks/useQueues'
 
 import { useCurrency } from '../hooks/useCurrency'
+import { useExpandedRows } from '../hooks/useExpandedRows'
 import {
   honoClient,
   throwIfNotOk,
   useAccounts,
   useBalances,
-  useFiat,
 } from '../hooks/useHono'
-import { formatCurrency, toFixed } from '../lib/utils'
+import { toFixed } from '../lib/utils'
 import { TagFilter } from './TagFilter'
 import { Button } from './ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
@@ -29,9 +29,8 @@ import {
 export function PortfolioCard() {
   const balances = useBalances()
   const accounts = useAccounts()
-  const { currency } = useCurrency()
-  const { data: fiat } = useFiat()
-  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set())
+  const { formatEthValue } = useCurrency()
+  const { expandedRows, toggleRow } = useExpandedRows()
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
 
   const filteredPortfolio = useMemo(() => {
@@ -76,18 +75,6 @@ export function PortfolioCard() {
       totalEthValue: tokens.reduce((total, token) => total + token.ethValue, 0),
     }
   }, [accounts.data, balances.data, selectedTag])
-
-  const toggleRow = (tokenId: number) => {
-    setExpandedRows((prev) => {
-      const newSet = new Set(prev)
-      if (newSet.has(tokenId)) {
-        newSet.delete(tokenId)
-      } else {
-        newSet.add(tokenId)
-      }
-      return newSet
-    })
-  }
 
   return (
     <Card>
@@ -143,11 +130,7 @@ export function PortfolioCard() {
                     <TableCell>{token.chain.name}</TableCell>
                     <TableCell title={token.symbol}>{token.name} </TableCell>
                     <TableCell>
-                      {fiat &&
-                        formatCurrency(
-                          token.ethValuePerToken / fiat.getRate(currency),
-                          currency
-                        )}
+                      {formatEthValue(token.ethValuePerToken)}
                     </TableCell>
                     <TableCell>{toFixed(token.balance, 4)}</TableCell>
                     <TableCell
@@ -158,17 +141,11 @@ export function PortfolioCard() {
                         2
                       )}% of net value`}
                     >
-                      {!!token.ethValue &&
-                        fiat &&
-                        currency &&
-                        formatCurrency(
-                          token.ethValue / fiat.getRate(currency),
-                          currency
-                        )}
+                      {!!token.ethValue && formatEthValue(token.ethValue)}
                     </TableCell>
                   </TableRow>
-                  {isExpanded && token.accountBreakdown && (
-                    <TableRow key={`${token.id}-breakdown`}>
+                  {isExpanded && (
+                    <TableRow>
                       <TableCell colSpan={6} className="p-0">
                         <div className="divide-border divide-y">
                           {token.accountBreakdown.map((account, idx) => (
@@ -187,12 +164,7 @@ export function PortfolioCard() {
                                   {toFixed(account.percentage, 2)}%)
                                 </span>
                                 <span className="min-w-28 text-right font-medium tabular-nums">
-                                  {fiat &&
-                                    currency &&
-                                    formatCurrency(
-                                      account.ethValue / fiat.getRate(currency),
-                                      currency
-                                    )}
+                                  {formatEthValue(account.ethValue)}
                                 </span>
                               </div>
                             </div>
@@ -219,13 +191,7 @@ export function PortfolioCard() {
             <TableRow>
               <TableCell colSpan={5}>Total</TableCell>
               <TableCell className="text-right">
-                {fiat &&
-                  currency &&
-                  formatCurrency(
-                    (filteredPortfolio?.totalEthValue ?? 0) /
-                      fiat.getRate(currency),
-                    currency
-                  )}
+                {formatEthValue(filteredPortfolio?.totalEthValue ?? 0)}
               </TableCell>
             </TableRow>
           </TableFooter>
