@@ -47,12 +47,10 @@ async function processJob(job: Job<JobData>) {
   // Formatted balance, not the full bigint
   let balance: number
 
-  // Handle ERC4626
   const isErc4626 = !!token.erc4626AssetAddress
   const effectiveAddress = token.erc4626AssetAddress ?? job.data.token
   const effectiveDecimals = token.erc4626AssetDecimals ?? token.decimals
 
-  // Handle onchain account
   const rawBalance = await client.readContract({
     abi: erc20Abi,
     address: job.data.token,

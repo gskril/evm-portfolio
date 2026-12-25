@@ -20,7 +20,6 @@ export const api = new Hono()
 // prod). Both only allow cross-origin reads from localhost origins; do not
 // widen that here without an explicit, deployment-specific allowlist.
 
-// API Routes
 export const routes = api
   .get('/accounts', (c) => getAccounts(c))
   .get('/chains', (c) => getChains(c))
